@@ -1,0 +1,19 @@
+{
+  "name": "shelves-analyzer",
+  "version": "1.0.0",
+  "description": "Supermarket shelf audit app with multi-LLM analysis",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.37.0",
+    "@google/generative-ai": "^0.24.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "openai": "^4.85.0",
+    "sharp": "^0.33.5"
+  }
+}

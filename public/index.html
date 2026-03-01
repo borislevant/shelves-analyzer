@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>מנתח מדפים — סופרמרקט</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Left panel: image viewer -->
+    <div id="left-panel">
+      <div id="image-header">
+        <span id="image-counter">—</span>
+        <span id="image-name">—</span>
+      </div>
+      <div id="image-container">
+        <img id="shelf-image" src="" alt="תמונת מדף" />
+        <div id="image-placeholder">טוען תמונות...</div>
+      </div>
+      <div id="controls">
+        <button id="btn-back" disabled>&#8592; הקודם</button>
+        <button id="btn-analyze" disabled>נתח</button>
+        <button id="btn-next" disabled>הבא &#8594;</button>
+      </div>
+    </div>
+
+    <!-- Right panel: analysis results -->
+    <div id="right-panel">
+      <div class="results-grid">
+
+        <!-- OpenAI GPT-4o -->
+        <div class="result-column" id="col-openai">
+          <div class="result-header">
+            <span class="model-badge openai-badge">OpenAI</span>
+            <span class="model-name">GPT-4o</span>
+          </div>
+          <div class="result-body">
+            <div class="result-placeholder">לחץ על "נתח" להתחלת הניתוח</div>
+          </div>
+        </div>
+
+        <!-- Google Gemini -->
+        <div class="result-column" id="col-gemini">
+          <div class="result-header">
+            <span class="model-badge gemini-badge">Google</span>
+            <span class="model-name">Gemini 2.0 Flash</span>
+          </div>
+          <div class="result-body">
+            <div class="result-placeholder">לחץ על "נתח" להתחלת הניתוח</div>
+          </div>
+        </div>
+
+        <!-- Anthropic Claude -->
+        <div class="result-column" id="col-claude">
+          <div class="result-header">
+            <span class="model-badge claude-badge">Anthropic</span>
+            <span class="model-name">Claude Opus 4.6</span>
+          </div>
+          <div class="result-body">
+            <div class="result-placeholder">לחץ על "נתח" להתחלת הניתוח</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
