@@ -3,53 +3,25 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import sharp from 'sharp';
-import OpenAI from 'openai';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import Anthropic from '@anthropic-ai/sdk';
+import { runAuditPipeline } from './src/pipeline/auditPipeline.js';
+import { prepareImageBundle } from './src/vision/imagePrep.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.join(__dirname, 'data');
 
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
-const AUDIT_PROMPT = `
-You are an expert retail shelf auditor with computer vision expertise. Analyze this supermarket shelf image.
-Your task: identify ALL gaps, missing products, and issues on the shelf, and provide their PRECISE LOCATIONS as bounding boxes.
-The image coordinate system: x=0,y=0 is TOP-LEFT. x=1.0,y=1.0 is BOTTOM-RIGHT.
-Use normalized coordinates (0.0 to 1.0) for all bounding boxes.
-
-Return ONLY valid JSON with this exact structure (no markdown, no explanation):
-{
-  "shelf_rows": <integer>,
-  "total_products_detected": <integer>,
-  "compliance_score": <0-100>,
-  "osa_score": <0-100>,
-  "overall_condition": "EXCELLENT|GOOD|FAIR|POOR",
-  "gaps": [
-    {
-      "id": <integer>,
-      "type": "OUT_OF_STOCK|LOW_STOCK|MISPLACED|PRICE_TAG_MISSING|WRONG_ORIENTATION",
-      "severity": "HIGH|MEDIUM|LOW",
-      "bbox": { "x": <0-1>, "y": <0-1>, "w": <0-1>, "h": <0-1> },
-      "row": <shelf row number, 1=top>,
-      "description": "<concise description>",
-      "recommended_action": "<specific action to fix this>"
-    }
-  ],
-  "recommendations": ["<action 1>", "<action 2>", "<action 3>"]
-}
-Be precise with bounding boxes. A gap bbox should tightly surround the empty space or problematic area.
-If no gaps found, return an empty gaps array.`;
-
-// GET /api/images — sorted list of JPG files in data/
 
 app.get('/api/images', (req, res) => {
   try {
-    const files = fs.readdirSync(DATA_DIR)
-      .filter(f => /\.(jpg|jpeg)$/i.test(f))
+    if (!fs.existsSync(DATA_DIR)) {
+      return res.json([]);
+    }
+    const files = fs
+      .readdirSync(DATA_DIR)
+      .filter((f) => /\.(jpg|jpeg)$/i.test(f))
       .sort();
     res.json(files);
   } catch (err) {
@@ -57,111 +29,65 @@ app.get('/api/images', (req, res) => {
   }
 });
 
-// GET /api/image/:filename — serve a single image
 app.get('/api/image/:filename', (req, res) => {
-  const filename = path.basename(req.params.filename); // prevent path traversal
+  const filename = path.basename(req.params.filename);
   const filepath = path.join(DATA_DIR, filename);
-  if (!fs.existsSync(filepath)) return res.status(404).json({ error: 'Not found' });
+  if (!fs.existsSync(filepath)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
   res.sendFile(filepath);
 });
 
-// Resize image and return base64 JPEG string
-async function prepareImage(filename) {
-  const filepath = path.join(DATA_DIR, path.basename(filename));
-  const buffer = await sharp(filepath)
-    .resize({ width: 1280, withoutEnlargement: true })
-    .jpeg({ quality: 85 })
-    .toBuffer();
-  return buffer.toString('base64');
-}
-
-// Call OpenAI gpt-5.2-pro (Responses API)
-async function analyzeWithOpenAI(base64Image) {
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  const response = await client.responses.create({
-    model: 'gpt-5.2-pro',
-    input: [
-      {
-        role: 'user',
-        content: [
-          { type: 'input_text', text: AUDIT_PROMPT },
-          { type: 'input_image', image_url: `data:image/jpeg;base64,${base64Image}` }
-        ]
-      }
-    ],
-    max_output_tokens: 4096
-  });
-  const text = response.output_text;
-  const cleaned = text.replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/i, '').trim();
-  return JSON.parse(cleaned);
-}
-
-// Call Google Gemini 2.5 Pro
-async function analyzeWithGemini(base64Image) {
-  const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY);
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-pro' });
-  const result = await model.generateContent([
-    AUDIT_PROMPT,
-    { inlineData: { mimeType: 'image/jpeg', data: base64Image } }
-  ]);
-  const text = result.response.text();
-  // Strip markdown code fences if present
-  const cleaned = text.replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/i, '').trim();
-  return JSON.parse(cleaned);
-}
-
-// Call Anthropic Claude claude-opus-4-6
-async function analyzeWithClaude(base64Image) {
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  const message = await client.messages.create({
-    model: 'claude-opus-4-6',
-    max_tokens: 4096,
-    messages: [
-      {
-        role: 'user',
-        content: [
-          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: base64Image } },
-          { type: 'text', text: AUDIT_PROMPT }
-        ]
-      }
-    ]
-  });
-  const text = message.content[0].text;
-  const cleaned = text.replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/i, '').trim();
-  return JSON.parse(cleaned);
-}
-
-// POST /api/analyze — run all three in parallel
 app.post('/api/analyze', async (req, res) => {
-  const { filename } = req.body;
-  if (!filename) return res.status(400).json({ error: 'filename required' });
+  const filename = req.body?.filename;
+  if (!filename) {
+    return res.status(400).json({ error: 'filename required' });
+  }
 
-  let base64Image;
+  const fullpath = path.join(DATA_DIR, path.basename(filename));
+  let imageBundle;
   try {
-    base64Image = await prepareImage(filename);
+    imageBundle = await prepareImageBundle(fullpath);
   } catch (err) {
     return res.status(500).json({ error: `Failed to load image: ${err.message}` });
   }
 
-  const [openaiResult, geminiResult, claudeResult] = await Promise.allSettled([
-    analyzeWithOpenAI(base64Image),
-    analyzeWithGemini(base64Image),
-    analyzeWithClaude(base64Image)
-  ]);
+  const providers = ['openai', 'gemini', 'claude'];
+  const settled = await Promise.allSettled(
+    providers.map((provider) =>
+      runAuditPipeline({
+        provider,
+        filename,
+        imageBundle,
+      })
+    )
+  );
 
-  res.json({
-    openai: openaiResult.status === 'fulfilled'
-      ? { result: openaiResult.value }
-      : { error: openaiResult.reason?.message || 'Unknown error' },
-    gemini: geminiResult.status === 'fulfilled'
-      ? { result: geminiResult.value }
-      : { error: geminiResult.reason?.message || 'Unknown error' },
-    claude: claudeResult.status === 'fulfilled'
-      ? { result: claudeResult.value }
-      : { error: claudeResult.reason?.message || 'Unknown error' }
-  });
+  const response = {};
+  for (let i = 0; i < providers.length; i += 1) {
+    const provider = providers[i];
+    const item = settled[i];
+    if (item.status === 'fulfilled') {
+      response[provider] = {
+        result: item.value.audit,
+        diagnostics: {
+          cache_hit: item.value.cacheHit,
+          attempts: item.value.attempts,
+          elapsed_ms: item.value.elapsedMs,
+          schema_valid: item.value.schemaValid,
+        },
+      };
+    } else {
+      response[provider] = {
+        error: item.reason?.message || 'Unknown error',
+      };
+    }
+  }
+
+  res.json(response);
 });
 
 app.listen(PORT, () => {
+  // eslint-disable-next-line no-console
   console.log(`Shelves Analyzer running at http://localhost:${PORT}`);
 });
