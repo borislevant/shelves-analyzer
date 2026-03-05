@@ -91,6 +91,59 @@ html, body {
   display: block;
 }
 
+#bbox-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: none;
+}
+
+#bbox-canvas.visible {
+  display: block;
+}
+
+#bbox-legend {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  gap: 12px;
+  background: rgba(10, 12, 18, 0.78);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  z-index: 10;
+}
+
+#bbox-legend.visible {
+  display: flex;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.openai-dot   { background: #10a37f; }
+.gemini-dot   { background: #4285f4; }
+.claude-dot   { background: #d97706; }
+.ensemble-dot { background: #a855f7; }
+
 #image-placeholder {
   color: var(--text-muted);
   font-size: 13px;

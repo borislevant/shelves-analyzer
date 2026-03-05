@@ -16,6 +16,13 @@
       </div>
       <div id="image-container">
         <img id="shelf-image" src="" alt="תמונת מדף" />
+        <canvas id="bbox-canvas"></canvas>
+        <div id="bbox-legend">
+          <span class="legend-item" data-model="openai"><span class="legend-dot openai-dot"></span>OpenAI</span>
+          <span class="legend-item" data-model="gemini"><span class="legend-dot gemini-dot"></span>Gemini</span>
+          <span class="legend-item" data-model="claude"><span class="legend-dot claude-dot"></span>Claude</span>
+          <span class="legend-item" data-model="ensemble"><span class="legend-dot ensemble-dot"></span>Ensemble</span>
+        </div>
         <div id="image-placeholder">טוען תמונות...</div>
       </div>
       <div id="controls">

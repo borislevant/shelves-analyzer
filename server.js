@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import OpenAI from 'openai';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import Anthropic from '@anthropic-ai/sdk';
+import { AUDIT_PROMPT } from './prompt.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -15,34 +16,6 @@ const DATA_DIR = path.join(__dirname, 'data');
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
-const AUDIT_PROMPT = `
-You are an expert retail shelf auditor with computer vision expertise. Analyze this supermarket shelf image.
-Your task: identify ALL gaps, missing products, and issues on the shelf, and provide their PRECISE LOCATIONS as bounding boxes.
-The image coordinate system: x=0,y=0 is TOP-LEFT. x=1.0,y=1.0 is BOTTOM-RIGHT.
-Use normalized coordinates (0.0 to 1.0) for all bounding boxes.
-
-Return ONLY valid JSON with this exact structure (no markdown, no explanation):
-{
-  "shelf_rows": <integer>,
-  "total_products_detected": <integer>,
-  "compliance_score": <0-100>,
-  "osa_score": <0-100>,
-  "overall_condition": "EXCELLENT|GOOD|FAIR|POOR",
-  "gaps": [
-    {
-      "id": <integer>,
-      "type": "OUT_OF_STOCK|LOW_STOCK|MISPLACED|PRICE_TAG_MISSING|WRONG_ORIENTATION",
-      "severity": "HIGH|MEDIUM|LOW",
-      "bbox": { "x": <0-1>, "y": <0-1>, "w": <0-1>, "h": <0-1> },
-      "row": <shelf row number, 1=top>,
-      "description": "<concise description>",
-      "recommended_action": "<specific action to fix this>"
-    }
-  ],
-  "recommendations": ["<action 1>", "<action 2>", "<action 3>"]
-}
-Be precise with bounding boxes. A gap bbox should tightly surround the empty space or problematic area.
-If no gaps found, return an empty gaps array.`;
 
 function average(values) {
   if (!values.length) return 0;
