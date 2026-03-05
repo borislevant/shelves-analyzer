@@ -15,15 +15,37 @@ const DATA_DIR = path.join(__dirname, 'data');
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+const AUDIT_PROMPT = `
+You are an expert retail shelf auditor with computer vision expertise. Analyze this supermarket shelf image.
+Your task: identify ALL gaps, missing products, and issues on the shelf, and provide their PRECISE LOCATIONS as bounding boxes.
+The image coordinate system: x=0,y=0 is TOP-LEFT. x=1.0,y=1.0 is BOTTOM-RIGHT.
+Use normalized coordinates (0.0 to 1.0) for all bounding boxes.
 
-const AUDIT_PROMPT = `You are a retail shelf auditor. Analyze this shelf image and return a JSON with:
-- shelf_rows: number of rows detected
-- per_row: for each row, list the products visible (brand, product name, variant, facing count)
-- empty_slots: estimated count and location of gaps
-- shelf_condition: cleanliness, label visibility, any pricing issues
-Return only valid JSON. The output is in Hebrew`;
+Return ONLY valid JSON with this exact structure (no markdown, no explanation):
+{
+  "shelf_rows": <integer>,
+  "total_products_detected": <integer>,
+  "compliance_score": <0-100>,
+  "osa_score": <0-100>,
+  "overall_condition": "EXCELLENT|GOOD|FAIR|POOR",
+  "gaps": [
+    {
+      "id": <integer>,
+      "type": "OUT_OF_STOCK|LOW_STOCK|MISPLACED|PRICE_TAG_MISSING|WRONG_ORIENTATION",
+      "severity": "HIGH|MEDIUM|LOW",
+      "bbox": { "x": <0-1>, "y": <0-1>, "w": <0-1>, "h": <0-1> },
+      "row": <shelf row number, 1=top>,
+      "description": "<concise description>",
+      "recommended_action": "<specific action to fix this>"
+    }
+  ],
+  "recommendations": ["<action 1>", "<action 2>", "<action 3>"]
+}
+Be precise with bounding boxes. A gap bbox should tightly surround the empty space or problematic area.
+If no gaps found, return an empty gaps array.`;
 
 // GET /api/images — sorted list of JPG files in data/
+
 app.get('/api/images', (req, res) => {
   try {
     const files = fs.readdirSync(DATA_DIR)
@@ -53,31 +75,31 @@ async function prepareImage(filename) {
   return buffer.toString('base64');
 }
 
-// Call OpenAI gpt-4o
+// Call OpenAI gpt-5.2-pro (Responses API)
 async function analyzeWithOpenAI(base64Image) {
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  const response = await client.chat.completions.create({
-    model: 'gpt-4o',
-    messages: [
+  const response = await client.responses.create({
+    model: 'gpt-5.2-pro',
+    input: [
       {
         role: 'user',
         content: [
-          { type: 'text', text: AUDIT_PROMPT },
-          { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Image}` } }
+          { type: 'input_text', text: AUDIT_PROMPT },
+          { type: 'input_image', image_url: `data:image/jpeg;base64,${base64Image}` }
         ]
       }
     ],
-    max_tokens: 4096,
-    response_format: { type: 'json_object' }
+    max_output_tokens: 4096
   });
-  const text = response.choices[0].message.content;
-  return JSON.parse(text);
+  const text = response.output_text;
+  const cleaned = text.replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/i, '').trim();
+  return JSON.parse(cleaned);
 }
 
-// Call Google Gemini 2.0 Flash
+// Call Google Gemini 2.5 Pro
 async function analyzeWithGemini(base64Image) {
   const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY);
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-pro' });
   const result = await model.generateContent([
     AUDIT_PROMPT,
     { inlineData: { mimeType: 'image/jpeg', data: base64Image } }
