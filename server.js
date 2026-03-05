@@ -44,8 +44,39 @@ Return ONLY valid JSON with this exact structure (no markdown, no explanation):
 Be precise with bounding boxes. A gap bbox should tightly surround the empty space or problematic area.
 If no gaps found, return an empty gaps array.`;
 
-// GET /api/images — sorted list of JPG files in data/
+function average(values) {
+  if (!values.length) return 0;
+  return values.reduce((a,b)=>a+b,0)/values.length;
+}
 
+function combineResults(results) {
+  const valid = results.filter(r=>r);
+  if(!valid.length) return null;
+
+  const shelf_rows = Math.round(average(valid.map(r=>r.shelf_rows)));
+  const total_products_detected =
+    Math.round(average(valid.map(r=>r.total_products_detected)));
+
+  const compliance_score =
+    average(valid.map(r=>r.compliance_score));
+
+  const osa_score =
+    average(valid.map(r=>r.osa_score));
+
+  const gaps = valid.flatMap(r=>r.gaps||[]);
+
+  return {
+    shelf_rows,
+    total_products_detected,
+    compliance_score,
+    osa_score,
+    overall_condition:"FAIR",
+    gaps,
+    recommendations:[]
+  };
+}
+
+// GET /api/images — sorted list of JPG files in data/
 app.get('/api/images', (req, res) => {
   try {
     const files = fs.readdirSync(DATA_DIR)
@@ -149,6 +180,13 @@ app.post('/api/analyze', async (req, res) => {
     analyzeWithClaude(base64Image)
   ]);
 
+  const validResults = [
+  openaiResult.status === 'fulfilled' ? openaiResult.value : null,
+  geminiResult.status === 'fulfilled' ? geminiResult.value : null,
+  claudeResult.status === 'fulfilled' ? claudeResult.value : null
+].filter(Boolean);
+
+  const ensemble = validResults.length? combineResults(validResults): null;
   res.json({
     openai: openaiResult.status === 'fulfilled'
       ? { result: openaiResult.value }
@@ -158,7 +196,8 @@ app.post('/api/analyze', async (req, res) => {
       : { error: geminiResult.reason?.message || 'Unknown error' },
     claude: claudeResult.status === 'fulfilled'
       ? { result: claudeResult.value }
-      : { error: claudeResult.reason?.message || 'Unknown error' }
+      : { error: claudeResult.reason?.message || 'Unknown error' },
+    ensemble
   });
 });
 

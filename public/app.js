@@ -18,6 +18,7 @@
     openai: document.querySelector('#col-openai .result-body'),
     gemini: document.querySelector('#col-gemini .result-body'),
     claude: document.querySelector('#col-claude .result-body'),
+    ensemble: document.querySelector('#col-ensemble .result-body'),
   };
 
   // ─── Init ────────────────────────────────────────────────────────────────
@@ -103,6 +104,9 @@
       renderResult('openai', data.openai);
       renderResult('gemini', data.gemini);
       renderResult('claude', data.claude);
+      renderResult('ensemble', data.ensemble
+        ? { result: data.ensemble }
+        : { error: 'No ensemble result (all models failed)' });
     } catch (err) {
       setAllError(err.message);
     } finally {
