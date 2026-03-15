@@ -8,6 +8,7 @@
 </head>
 <body>
   <div id="app">
+
     <!-- Left panel: image viewer -->
     <div id="left-panel">
       <div id="image-header">
@@ -20,52 +21,31 @@
       </div>
       <div id="controls">
         <button id="btn-back" disabled>&#8592; הקודם</button>
-        <button id="btn-analyze" disabled>נתח</button>
+        <button id="btn-analyze" disabled>נתח מדף</button>
         <button id="btn-next" disabled>הבא &#8594;</button>
       </div>
     </div>
 
-    <!-- Right panel: analysis results -->
+    <!-- Right panel: Gemini dashboard -->
     <div id="right-panel">
-      <div class="results-grid">
-
-        <!-- OpenAI GPT-4o -->
-        <div class="result-column" id="col-openai">
-          <div class="result-header">
-            <span class="model-badge openai-badge">OpenAI</span>
-            <span class="model-name">GPT-5.2 Pro</span>
-          </div>
-          <div class="result-body">
-            <div class="result-placeholder">לחץ על "נתח" להתחלת הניתוח</div>
-          </div>
+      <div id="panel-header">
+        <div id="model-label">
+          <span class="model-dot"></span>
+          <span class="model-name-text">Gemini 2.5 Pro</span>
+          <span class="model-provider">Google</span>
         </div>
-
-        <!-- Google Gemini -->
-        <div class="result-column" id="col-gemini">
-          <div class="result-header">
-            <span class="model-badge gemini-badge">Google</span>
-            <span class="model-name">Gemini 2.5 Pro</span>
-          </div>
-          <div class="result-body">
-            <div class="result-placeholder">לחץ על "נתח" להתחלת הניתוח</div>
-          </div>
+        <span id="gemini-status-badge"></span>
+      </div>
+      <div id="dashboard-body">
+        <div class="empty-state">
+          <div class="empty-icon">📊</div>
+          <div class="empty-text">לחץ על "נתח מדף" להתחלת הניתוח</div>
+          <div class="empty-sub">מנוע הניתוח: Gemini 2.5 Pro</div>
         </div>
-
-        <!-- Anthropic Claude -->
-        <div class="result-column" id="col-claude">
-          <div class="result-header">
-            <span class="model-badge claude-badge">Anthropic</span>
-            <span class="model-name">Claude Opus 4.6</span>
-          </div>
-          <div class="result-body">
-            <div class="result-placeholder">לחץ על "נתח" להתחלת הניתוח</div>
-          </div>
-        </div>
-
       </div>
     </div>
-  </div>
 
+  </div>
   <script src="app.js"></script>
 </body>
 </html>

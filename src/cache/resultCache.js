@@ -53,3 +53,24 @@ export function saveCachedResult(key, payload) {
   ensureCacheDir();
   fs.writeFileSync(getCachePath(key), JSON.stringify(payload), 'utf-8');
 }
+
+export function migrateLegacyCacheFiles() {
+  if (!CACHE_CONFIG.enabled) return;
+  ensureCacheDir();
+  const files = fs.readdirSync(CACHE_CONFIG.dir).filter(f => f.endsWith('.json'));
+  for (const file of files) {
+    const filePath = path.join(CACHE_CONFIG.dir, file);
+    try {
+      const data = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+      const imageId = data?.audit?.image_id;
+      if (!imageId) continue;
+      const newKey = buildCacheKey({ imageFilename: imageId });
+      const newPath = getCachePath(newKey);
+      if (!fs.existsSync(newPath)) {
+        fs.copyFileSync(filePath, newPath);
+      }
+    } catch {
+      // skip corrupt files
+    }
+  }
+}

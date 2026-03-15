@@ -4,8 +4,10 @@ import { callModel } from './providers.js';
 import { extractJsonObject, withRetry } from './jsonTools.js';
 import { normalizeAuditJson, validateAuditJson } from '../schema/auditSchema.js';
 import { enrichAudit } from '../postprocess/enrichAudit.js';
-import { PIPELINE_LIMITS, PROMPT_VERSION } from '../config/auditConfig.js';
-import { buildCacheKey, loadCachedResult, saveCachedResult } from '../cache/resultCache.js';
+import { PIPELINE_LIMITS } from '../config/auditConfig.js';
+import { buildCacheKey, loadCachedResult, saveCachedResult, migrateLegacyCacheFiles } from '../cache/resultCache.js';
+
+migrateLegacyCacheFiles();
 
 async function runPass({ provider, imageBase64, prompt }) {
   const retried = await withRetry(
@@ -29,11 +31,7 @@ export async function runAuditPipeline({ provider, filename, imageBundle }) {
   const started = performance.now();
   const imageId = filename;
 
-  const cacheKey = buildCacheKey({
-    provider,
-    imageHash: imageBundle.imageHash,
-    promptVersion: PROMPT_VERSION,
-  });
+  const cacheKey = buildCacheKey({ imageFilename: filename });
   const cached = loadCachedResult(cacheKey);
   if (cached) {
     return { ...cached, cacheHit: true };

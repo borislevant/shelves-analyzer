@@ -32,5 +32,5 @@ export const GEMINI_FALLBACK_MODELS = (
 export const CACHE_CONFIG = {
   enabled: process.env.CACHE_ENABLED !== 'false',
   dir: process.env.CACHE_DIR || '.cache/audit',
-  ttlHours: Number(process.env.CACHE_TTL_HOURS || 72),
+  ttlHours: Number(process.env.CACHE_TTL_HOURS || 336),
 };
